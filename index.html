@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"></head><body>
+<title>Agenda de uñas</title>
+<meta name="claude:search" content="Agenda de citas para salón de uñas. Se agregan, editan y cancelan citas por día, con cliente, servicio, hora, precio y estado; envía recordatorio por WhatsApp. Todo se guarda en el navegador del celular, sin base de datos, con respaldo para copiar y restaurar. Similar a una libreta de citas o calendario de manicure.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: cabecera con fecha y tira semanal, resumen del día, lista de citas en línea de tiempo; botón flotante para nueva cita; hoja inferior para el formulario. */
+:root{
+  --bg:#f6f3f7; --surface:#ffffff; --fg:#2b2233; --muted:#6f6579; --line:#e6e0ea;
+  --accent:#b02a63; --accent-ink:#ffffff; --accent-soft:#f8e3ec;
+  --ok:#1f7a55; --ok-soft:#dff3ea; --warn:#9a6200; --warn-soft:#fbefd2; --bad:#b3261e; --bad-soft:#f9dedb; --info:#3b5bb5; --info-soft:#e1e8fa;
+  --font-display:'Bricolage Grotesque','Inter',system-ui,sans-serif;
+  --font-body:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#16121a; --surface:#211b27; --fg:#f2eef5; --muted:#a79db2; --line:#372f40;
+    --accent:#e0568d; --accent-ink:#1b0f16; --accent-soft:#3a1f2c;
+    --ok:#6fd1a3; --ok-soft:#1c3328; --warn:#efc062; --warn-soft:#38301a; --bad:#ff8a80; --bad-soft:#40201e; --info:#97b0f5; --info-soft:#222c48;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#16121a; --surface:#211b27; --fg:#f2eef5; --muted:#a79db2; --line:#372f40;
+  --accent:#e0568d; --accent-ink:#1b0f16; --accent-soft:#3a1f2c;
+  --ok:#6fd1a3; --ok-soft:#1c3328; --warn:#efc062; --warn-soft:#38301a; --bad:#ff8a80; --bad-soft:#40201e; --info:#97b0f5; --info-soft:#222c48;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:15px;line-height:1.45;
+  padding-block:0 96px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));-webkit-tap-highlight-color:transparent}
+.wrap{max-width:640px;margin:0 auto}
+h1,h2,h3{font-family:var(--font-display);margin:0;text-wrap:balance}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:9px 14px;font-weight:600;min-height:42px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.danger{color:var(--bad);border-color:var(--bad)}
+.btn.small{min-height:36px;padding:6px 11px;font-size:13px}
+.btn:active{transform:translateY(1px)}
+
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-block:14px 8px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.brand{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+.brand h1{font-size:22px;letter-spacing:-.01em}
+.tabs{display:flex;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:3px}
+.tabs button{flex:1;border:0;background:transparent;padding:8px 6px;border-radius:9px;font-weight:600;color:var(--muted);min-height:40px}
+.tabs button[aria-selected="true"]{background:var(--accent);color:var(--accent-ink)}
+
+.datebar{display:flex;align-items:center;gap:8px;margin-top:12px}
+.datebar .title{flex:1;min-width:0;text-align:center}
+.datebar .title strong{display:block;font-family:var(--font-display);font-size:19px;text-transform:capitalize}
+.datebar .title span{font-size:12px;color:var(--muted)}
+.iconbtn{width:42px;height:42px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-size:18px;line-height:1}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:10px}
+.week button{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:6px 0;display:flex;flex-direction:column;align-items:center;gap:1px;min-height:54px;min-width:0}
+.week small{font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.week b{font-family:var(--font-display);font-size:16px}
+.week i{font-style:normal;font-size:10.5px;color:var(--accent);font-weight:600;height:13px}
+.week button[aria-current="date"]{border-color:var(--accent)}
+.week button.sel{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.week button.sel small,.week button.sel i{color:var(--accent-ink)}
+
+.summary{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}
+.summary div{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-width:0}
+.summary small{display:block;color:var(--muted);font-size:11.5px;text-transform:uppercase;letter-spacing:.05em}
+.summary b{font-family:var(--font-display);font-size:18px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+
+.notice{background:var(--warn-soft);color:var(--fg);border:1px solid var(--warn);border-radius:12px;padding:10px 12px;margin-bottom:12px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:13.5px}
+
+.list{display:flex;flex-direction:column;gap:10px}
+.appt{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px;display:grid;grid-template-columns:62px 1fr;gap:12px}
+.appt.cancelled{opacity:.6}
+.appt.cancelled .who{text-decoration:line-through}
+.when{display:flex;flex-direction:column;align-items:flex-start;font-variant-numeric:tabular-nums}
+.when b{font-family:var(--font-display);font-size:18px;line-height:1.1}
+.when span{font-size:12px;color:var(--muted)}
+.body{min-width:0}
+.row1{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.who{font-weight:600;font-size:16px;overflow-wrap:anywhere}
+.svc{color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+.price{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.pill{display:inline-block;border-radius:999px;padding:2px 9px;font-size:11.5px;font-weight:600;margin-top:6px}
+.pill.pendiente{background:var(--warn-soft);color:var(--warn)}
+.pill.confirmada{background:var(--info-soft);color:var(--info)}
+.pill.atendida{background:var(--ok-soft);color:var(--ok)}
+.pill.cancelada{background:var(--bad-soft);color:var(--bad)}
+.tag{font-size:11px;color:var(--muted);border:1px dashed var(--muted);border-radius:6px;padding:0 5px;margin-left:6px;font-weight:500}
+.note{font-size:13px;color:var(--muted);margin-top:4px;overflow-wrap:anywhere}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.empty{background:var(--surface);border:1px dashed var(--line);border-radius:14px;padding:28px 18px;text-align:center;color:var(--muted)}
+.empty b{display:block;color:var(--fg);font-family:var(--font-display);font-size:17px;margin-bottom:4px}
+.daygroup{margin:18px 0 8px;font-family:var(--font-display);font-size:15px;text-transform:capitalize;color:var(--muted)}
+
+.search{width:100%;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:11px 14px;margin:14px 0 4px}
+
+.fab{position:fixed;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:6;border:0;background:var(--accent);color:var(--accent-ink);border-radius:999px;padding:0 22px;height:54px;font-weight:700;font-size:16px;box-shadow:0 6px 20px rgba(0,0,0,.28)}
+
+.overlay{position:fixed;inset:0;z-index:20;background:rgba(10,6,14,.55);display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--bg);width:100%;max-width:640px;max-height:94%;overflow:auto;border-radius:20px 20px 0 0;padding:18px max(16px,env(safe-area-inset-left,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.sheet h2{font-size:20px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.field.full{grid-column:1/-1}
+.field label{font-size:12.5px;font-weight:600;color:var(--muted)}
+.field input,.field select,.field textarea{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px 12px;width:100%;min-width:0;min-height:44px}
+.field textarea{min-height:70px;resize:vertical}
+.warn{grid-column:1/-1;background:var(--warn-soft);border:1px solid var(--warn);border-radius:10px;padding:8px 12px;font-size:13px}
+.formacts{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+.formacts .grow{flex:1}
+
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:14px}
+.card h3{font-size:17px;margin-bottom:4px}
+.card p{margin:0 0 10px;color:var(--muted);font-size:13.5px}
+textarea.backup{width:100%;min-height:96px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px;font-family:ui-monospace,Menlo,monospace;font-size:12px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;z-index:30;max-width:90%}
+@media (max-width:420px){.grid{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:no-preference){.sheet{animation:up .18s ease-out}@keyframes up{from{transform:translateY(24px);opacity:.6}to{transform:none;opacity:1}}}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><h1>Agenda de uñas</h1></div>
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tab-dia" aria-selected="true" data-tab="dia">Día</button>
+      <button role="tab" id="tab-prox" aria-selected="false" data-tab="prox">Próximas</button>
+      <button role="tab" id="tab-aj" aria-selected="false" data-tab="aj">Ajustes</button>
+    </div>
+    <div id="datearea">
+      <div class="datebar">
+        <button class="iconbtn" id="prev" aria-label="Día anterior">‹</button>
+        <div class="title"><strong id="dlabel"></strong><span id="dsub"></span></div>
+        <button class="iconbtn" id="next" aria-label="Día siguiente">›</button>
+      </div>
+      <div class="week" id="week"></div>
+    </div>
+  </header>
+
+  <main>
+    <section id="v-dia">
+      <div id="exnotice"></div>
+      <div class="summary" id="summary"></div>
+      <div class="list" id="daylist"></div>
+      <div style="display:flex;gap:8px;margin-top:14px">
+        <button class="btn small" id="today">Ir a hoy</button>
+        <input id="pick" type="date" class="btn small" aria-label="Elegir otra fecha" style="font-weight:500">
+      </div>
+    </section>
+
+    <section id="v-prox" hidden>
+      <input class="search" id="q" type="search" placeholder="Buscar por nombre, teléfono o servicio">
+      <div id="proxlist"></div>
+    </section>
+
+    <section id="v-aj" hidden>
+      <div class="card">
+        <h3>Respaldo de tus citas</h3>
+        <p>Tus citas viven solo en este celular. Copia el respaldo y guárdalo en tus notas o envíalo por WhatsApp a ti misma. Si cambias de celular o borras los datos del navegador, pégalo abajo para restaurar.</p>
+        <div class="formacts" style="margin-top:0;margin-bottom:10px">
+          <button class="btn primary small" id="copybk">Copiar respaldo</button>
+        </div>
+        <textarea class="backup" id="bk" placeholder="Pega aquí un respaldo para restaurarlo"></textarea>
+        <div class="formacts"><button class="btn small" id="restore">Restaurar desde el texto</button></div>
+      </div>
+      <div class="card">
+        <h3>Mensaje de recordatorio</h3>
+        <p>Se usa en el botón de WhatsApp de cada cita. Puedes usar {nombre}, {fecha}, {hora} y {servicio}.</p>
+        <div class="field"><textarea id="tpl" rows="4"></textarea></div>
+        <div class="field" style="margin-top:8px"><label for="salon">Nombre de tu salón</label><input id="salon" type="text" placeholder="Ej. Nails by Laura"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<button class="fab" id="fab">+ Nueva cita</button>
+<div class="overlay" id="overlay" hidden>
+  <form class="sheet" id="form" autocomplete="off">
+    <h2 id="ftitle">Nueva cita</h2>
+    <div class="grid">
+      <div class="field full"><label for="f-name">Cliente</label><input id="f-name" type="text" required placeholder="Nombre de la clienta" list="clients"><datalist id="clients"></datalist></div>
+      <div class="field"><label for="f-phone">WhatsApp / teléfono</label><input id="f-phone" type="tel" inputmode="tel" placeholder="300 123 4567"></div>
+      <div class="field"><label for="f-status">Estado</label>
+        <select id="f-status"><option value="pendiente">Pendiente</option><option value="confirmada">Confirmada</option><option value="atendida">Atendida</option><option value="cancelada">Cancelada</option></select></div>
+      <div class="field full"><label for="f-service">Servicio</label><input id="f-service" type="text" placeholder="Ej. Manicure semipermanente"></div>
+      <div class="field"><label for="f-date">Fecha</label><input id="f-date" type="date" required></div>
+      <div class="field"><label for="f-time">Hora</label><input id="f-time" type="time" required step="900"></div>
+      <div class="field"><label for="f-dur">Duración (min)</label><input id="f-dur" type="number" min="5" step="5" inputmode="numeric"></div>
+      <div class="field"><label for="f-price">Precio (COP)</label><input id="f-price" type="number" min="0" step="1000" inputmode="numeric"></div>
+      <div class="field full"><label for="f-notes">Notas</label><textarea id="f-notes" placeholder="Diseño, color, alergias, abono recibido…"></textarea></div>
+      <div class="warn" id="f-warn" hidden></div>
+    </div>
+    <div class="formacts">
+      <button type="submit" class="btn primary grow">Guardar cita</button>
+      <button type="button" class="btn" id="f-cancel">Cerrar</button>
+      <button type="button" class="btn danger" id="f-del" hidden>Eliminar</button>
+    </div>
+  </form>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(function(){
+  var KEY='agenda-unas-v1';
+  var $=function(id){return document.getElementById(id)};
+  var mem=null;
+  function load(){
+    try{var r=localStorage.getItem(KEY);if(r)return JSON.parse(r)}catch(e){}
+    return mem;
+  }
+  function save(){
+    mem=JSON.parse(JSON.stringify(S));
+    try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+  }
+  function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+  function pad(n){return (n<10?'0':'')+n}
+  function iso(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+  function parse(s){var p=s.split('-');return new Date(+p[0],+p[1]-1,+p[2])}
+  function addDays(s,n){var d=parse(s);d.setDate(d.getDate()+n);return iso(d)}
+  function mins(t){var p=t.split(':');return +p[0]*60+ +p[1]}
+  function hm(m){m=((m%1440)+1440)%1440;return pad(Math.floor(m/60))+':'+pad(m%60)}
+  function h12(t){var p=t.split(':'),h=+p[0],ap=h>=12?'p. m.':'a. m.';h=h%12||12;return h+':'+p[1]+' '+ap}
+  var money=new Intl.NumberFormat('es-CO',{style:'currency',currency:'COP',maximumFractionDigits:0});
+  function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+  function longDate(s){return parse(s).toLocaleDateString('es-CO',{weekday:'long',day:'numeric',month:'long'})}
+
+  var TODAY=iso(new Date());
+  var defaults=function(){
+    return {
+      services:[
+        {id:'s1',name:'Manicure semipermanente',dur:60,price:35000},
+        {id:'s2',name:'Esmaltado tradicional',dur:40,price:20000},
+        {id:'s3',name:'Uñas acrílicas (set completo)',dur:120,price:90000},
+        {id:'s4',name:'Retoque de acrílico',dur:90,price:60000},
+        {id:'s5',name:'Pedicure spa',dur:60,price:40000},
+        {id:'s6',name:'Diseño / nail art (por mano)',dur:30,price:15000},
+        {id:'s7',name:'Retiro de semipermanente',dur:30,price:15000}
+      ],
+      appts:[
+        {id:uid(),ex:1,name:'Camila Rojas',phone:'3001234567',service:'Manicure semipermanente',date:TODAY,time:'09:00',dur:60,price:35000,notes:'Rojo cereza, forma almendra',status:'confirmada'},
+        {id:uid(),ex:1,name:'Valentina Mora',phone:'3109876543',service:'Uñas acrílicas (set completo)',date:TODAY,time:'11:00',dur:120,price:90000,notes:'Diseño francés',status:'pendiente'},
+        {id:uid(),ex:1,name:'Daniela Pérez',phone:'3151112233',service:'Pedicure spa',date:addDays(TODAY,1),time:'15:30',dur:60,price:40000,notes:'',status:'pendiente'}
+      ],
+      tpl:'Hola {nombre}, te recordamos tu cita de {servicio} el {fecha} a las {hora}. ¡Te esperamos! Si necesitas cambiarla, escríbenos.',
+      salon:''
+    };
+  }
+  var S=load()||defaults();
+  if(!S.services)S.services=defaults().services; if(!S.appts)S.appts=[]; if(!S.tpl)S.tpl=defaults().tpl; if(S.salon==null)S.salon='';
+  save();
+
+  var sel=TODAY, tab='dia', editing=null;
+
+  function toast(msg){var t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(function(){t.hidden=true},2400)}
+  function byDay(d){return S.appts.filter(function(a){return a.date===d}).sort(function(a,b){return a.time<b.time?-1:a.time>b.time?1:0})}
+  function live(a){return a.status!=='cancelada'}
+
+  function render(){
+    $('datearea').hidden=tab!=='dia';
+    ['dia','prox','aj'].forEach(function(t){
+      $('v-'+t).hidden=t!==tab;
+      $('tab-'+t).setAttribute('aria-selected',t===tab?'true':'false');
+    });
+    $('fab').hidden=tab==='aj';
+    if(tab==='dia')renderDay();
+    else if(tab==='prox')renderProx();
+    else renderSettings();
+  }
+
+  function renderDay(){
+    $('dlabel').textContent=longDate(sel);
+    $('dsub').textContent=sel===TODAY?'Hoy':(sel<TODAY?'Fecha pasada':(sel===addDays(TODAY,1)?'Mañana':''));
+    // semana lunes a domingo
+    var d=parse(sel),dow=(d.getDay()+6)%7,start=addDays(sel,-dow),names=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'],h='';
+    for(var i=0;i<7;i++){
+      var ds=addDays(start,i),n=byDay(ds).filter(live).length;
+      h+='<button data-d="'+ds+'" class="'+(ds===sel?'sel':'')+'" '+(ds===TODAY?'aria-current="date"':'')+' aria-label="'+esc(longDate(ds))+'"><small>'+names[i]+'</small><b>'+parse(ds).getDate()+'</b><i>'+(n?n+(n===1?' cita':' citas'):'')+'</i></button>';
+    }
+    $('week').innerHTML=h;
+
+    var list=byDay(sel),act=list.filter(live);
+    var est=act.reduce(function(s,a){return s+(+a.price||0)},0);
+    var done=list.filter(function(a){return a.status==='atendida'}).reduce(function(s,a){return s+(+a.price||0)},0);
+    $('summary').innerHTML='<div><small>Citas</small><b>'+act.length+'</b></div><div><small>Previsto</small><b>'+money.format(est)+'</b></div><div><small>Cobrado</small><b>'+money.format(done)+'</b></div>';
+
+    var hasEx=S.appts.some(function(a){return a.ex});
+    $('exnotice').innerHTML=hasEx?'<div class="notice"><span>Estas son citas de ejemplo para que veas cómo funciona.</span><button class="btn small" id="clrex">Borrar ejemplos</button></div>':'';
+
+    if(!list.length){
+      $('daylist').innerHTML='<div class="empty"><b>Sin citas este día</b>Toca “+ Nueva cita” para agendar la primera.</div>';
+    }else{
+      $('daylist').innerHTML=list.map(card).join('');
+    }
+  }
+
+  function card(a,showDate){
+    var end=hm(mins(a.time)+(+a.dur||0));
+    var label={pendiente:'Pendiente',confirmada:'Confirmada',atendida:'Atendida',cancelada:'Cancelada'}[a.status]||a.status;
+    var next={pendiente:'confirmada',confirmada:'atendida',atendida:null,cancelada:null}[a.status];
+    var nextLabel={pendiente:'Confirmar',confirmada:'Marcar atendida'}[a.status];
+    var wa=waLink(a);
+    return '<article class="appt'+(a.status==='cancelada'?' cancelled':'')+'" data-id="'+a.id+'">'+
+      '<div class="when"><b>'+esc(a.time)+'</b><span>a '+esc(end)+'</span></div>'+
+      '<div class="body"><div class="row1"><div><div class="who">'+esc(a.name)+(a.ex?'<span class="tag">ejemplo</span>':'')+'</div>'+
+      '<div class="svc">'+esc(a.service)+(a.dur?' · '+a.dur+' min':'')+'</div></div><div class="price">'+(a.price?money.format(a.price):'')+'</div></div>'+
+      '<span class="pill '+a.status+'">'+label+'</span>'+
+      (a.notes?'<div class="note">'+esc(a.notes)+'</div>':'')+
+      '<div class="acts">'+
+        (next?'<button class="btn small primary" data-act="adv" data-id="'+a.id+'">'+nextLabel+'</button>':'')+
+        (wa?'<a class="btn small" style="text-decoration:none;display:inline-flex;align-items:center" target="_blank" rel="noopener" href="'+wa+'">WhatsApp</a>':'')+
+        '<button class="btn small" data-act="edit" data-id="'+a.id+'">Editar</button>'+
+      '</div></div></article>';
+  }
+
+  function waLink(a){
+    var p=String(a.phone||'').replace(/\D/g,'');
+    if(!p)return '';
+    if(p.length===10)p='57'+p;
+    var msg=S.tpl.replace('{nombre}',a.name.split(' ')[0]).replace('{fecha}',longDate(a.date)).replace('{hora}',h12(a.time)).replace('{servicio}',a.service);
+    if(S.salon)msg+=' — '+S.salon;
+    return 'https://wa.me/'+p+'?text='+encodeURIComponent(msg);
+  }
+
+  function renderProx(){
+    var q=$('q').value.trim().toLowerCase();
+    var l=S.appts.filter(function(a){return a.date>=TODAY&&live(a)});
+    if(q)l=S.appts.filter(function(a){return (a.name+' '+a.phone+' '+a.service).toLowerCase().indexOf(q)>-1});
+    l.sort(function(a,b){return (a.date+a.time)<(b.date+b.time)?-1:1});
+    if(!l.length){$('proxlist').innerHTML='<div class="empty" style="margin-top:12px"><b>'+(q?'Sin resultados':'No hay citas próximas')+'</b>'+(q?'Prueba con otro nombre o servicio.':'Las citas de hoy en adelante aparecen aquí.')+'</div>';return}
+    var out='',last='';
+    l.forEach(function(a){
+      if(a.date!==last){last=a.date;out+='<div class="daygroup">'+esc(longDate(a.date))+(a.date===TODAY?' · hoy':'')+'</div>'}
+      out+='<div class="list" style="margin-bottom:10px">'+card(a)+'</div>';
+    });
+    $('proxlist').innerHTML=out;
+  }
+
+  function renderSettings(){
+    $('tpl').value=S.tpl; $('salon').value=S.salon;
+    $('bk').value='';
+  }
+
+  // Formulario
+  function openForm(a){
+    editing=a?a.id:null;
+    $('ftitle').textContent=a?'Editar cita':'Nueva cita';
+    var names={};S.appts.forEach(function(x){names[x.name]=1});
+    $('clients').innerHTML=Object.keys(names).map(function(n){return '<option value="'+esc(n)+'">'}).join('');
+    $('f-service').value=a?a.service:'';
+    $('f-name').value=a?a.name:'';
+    $('f-phone').value=a?a.phone:'';
+    $('f-status').value=a?a.status:'pendiente';
+    $('f-date').value=a?a.date:sel;
+    $('f-time').value=a?a.time:nextFree(sel);
+    $('f-notes').value=a?a.notes:'';
+    $('f-dur').value=a?a.dur:'';$('f-price').value=a?a.price:'';
+    $('f-del').hidden=!a; $('f-del').textContent='Eliminar'; $('f-del').dataset.sure='';
+    $('overlay').hidden=false;
+    checkOverlap();
+    setTimeout(function(){$('f-name').focus()},60);
+  }
+  function nextFree(d){
+    var l=byDay(d).filter(live);
+    if(!l.length)return '09:00';
+    var last=l[l.length-1];
+    var m=Math.min(mins(last.time)+(+last.dur||60),21*60);
+    return hm(Math.ceil(m/15)*15);
+  }
+  function checkOverlap(){
+    var d=$('f-date').value,t=$('f-time').value,du=+$('f-dur').value||30,w=$('f-warn');
+    if(!d||!t){w.hidden=true;return}
+    var s=mins(t),e=s+du;
+    var c=byDay(d).filter(function(a){return a.id!==editing&&live(a)&&mins(a.time)<e&&mins(a.time)+(+a.dur||30)>s})[0];
+    if(c&&$('f-status').value!=='cancelada'){w.hidden=false;w.textContent='Se cruza con la cita de '+c.name+' ('+c.time+' a '+hm(mins(c.time)+(+c.dur||30))+'). Puedes guardarla igual.'}
+    else w.hidden=true;
+  }
+  function closeForm(){$('overlay').hidden=true;editing=null}
+
+  ['f-date','f-time','f-dur','f-status'].forEach(function(id){$(id).addEventListener('input',checkOverlap)});
+  $('f-cancel').onclick=closeForm;
+  $('overlay').addEventListener('click',function(e){if(e.target===$('overlay'))closeForm()});
+  $('f-del').onclick=function(){
+    var b=$('f-del');
+    if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Toca otra vez para eliminar';return}
+    S.appts=S.appts.filter(function(a){return a.id!==editing});
+    save();closeForm();render();toast('Cita eliminada');
+  };
+  $('form').addEventListener('submit',function(e){
+    e.preventDefault();
+    var a={id:editing||uid(),name:$('f-name').value.trim(),phone:$('f-phone').value.trim(),service:$('f-service').value.trim()||'Sin servicio',
+      date:$('f-date').value,time:$('f-time').value,dur:+$('f-dur').value||0,price:+$('f-price').value||0,notes:$('f-notes').value.trim(),status:$('f-status').value};
+    if(!a.name||!a.date||!a.time)return;
+    if(editing){S.appts=S.appts.map(function(x){return x.id===editing?Object.assign({},a,{ex:x.ex}):x})}
+    else S.appts.push(a);
+    save();sel=a.date;closeForm();render();toast('Cita guardada');
+  });
+
+  // Eventos
+  document.addEventListener('click',function(e){
+    var t=e.target.closest('[data-tab],[data-d],[data-act]');
+    if(e.target.id==='clrex'){S.appts=S.appts.filter(function(a){return !a.ex});save();render();toast('Ejemplos borrados');return}
+    if(!t)return;
+    if(t.dataset.tab){tab=t.dataset.tab;render();window.scrollTo(0,0);return}
+    if(t.dataset.d){sel=t.dataset.d;render();return}
+    if(t.dataset.act==='edit'){openForm(S.appts.filter(function(a){return a.id===t.dataset.id})[0]);return}
+    if(t.dataset.act==='adv'){
+      S.appts.forEach(function(a){if(a.id===t.dataset.id)a.status=a.status==='pendiente'?'confirmada':'atendida'});
+      save();render();return;
+    }
+  });
+  $('prev').onclick=function(){sel=addDays(sel,-1);render()};
+  $('next').onclick=function(){sel=addDays(sel,1);render()};
+  $('today').onclick=function(){sel=TODAY;render()};
+  $('pick').addEventListener('change',function(){if($('pick').value){sel=$('pick').value;render()}});
+  $('fab').onclick=function(){openForm(null)};
+  $('q').addEventListener('input',renderProx);
+
+  $('tpl').addEventListener('input',function(){S.tpl=$('tpl').value;save()});
+  $('salon').addEventListener('input',function(){S.salon=$('salon').value;save()});
+
+  $('copybk').onclick=function(){
+    var txt=JSON.stringify(S);
+    var ta=$('bk');ta.value=txt;
+    var ok=function(){toast('Respaldo copiado. Pégalo en tus notas.')};
+    var fallback=function(){ta.focus();ta.select();toast('Selecciona y copia el texto de abajo')};
+    try{navigator.clipboard.writeText(txt).then(ok,fallback)}catch(e){fallback()}
+  };
+  $('restore').onclick=function(){
+    try{
+      var d=JSON.parse($('bk').value);
+      if(!d||!Array.isArray(d.appts))throw 0;
+      S=d;if(!S.services)S.services=[];if(S.tpl==null)S.tpl=defaults().tpl;if(S.salon==null)S.salon='';
+      save();renderSettings();toast('Respaldo restaurado ('+S.appts.length+' citas)');
+    }catch(err){toast('El texto no es un respaldo válido')}
+  };
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('overlay').hidden)closeForm()});
+
+  render();
+})();
+</script>
+
+</body></html>
